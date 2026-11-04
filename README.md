@@ -2,7 +2,8 @@
 
 A small self-hosted service that reads the public ice-time schedules you care
 about — stick & puck, adult drop-in, parent & child, youth open hockey — from a
-rink's Finnly registration pages and serves them as one simple JSON feed.
+rink's Finnly registration pages — plus public skate — and serves them as one
+simple JSON feed.
 
 ```
 Finnly registration pages ──(every 30 min, one page at a time)──► ice-time ──► GET /api/sessions ──► your dashboard
@@ -41,7 +42,7 @@ Then open `http://<server>:8080/` and add your links (below).
 |---|---|
 | Name | `ice-time` |
 | Repository | `ghcr.io/<your-github-user>/ice-time:latest` |
-| Icon URL | raw URL of `ice_time_icon.png` in your copy of this repo |
+| Icon URL | raw URL of `ice_time_icon.png` in your copy of this repo (the settings page uses the same icon as its favicon) |
 | WebUI | `http://[IP]:[PORT:8080]/` |
 | Port | Container `8080` → Host any free port |
 | Path | Container `/data` → Host `/mnt/user/appdata/ice-time` |
@@ -82,10 +83,11 @@ package settings or `docker login ghcr.io` on the server.
    **Read this link**. ice-time reads the page and shows the upcoming sessions
    it found.
 3. Check the three guesses it made from the activity name, then **Add schedule**:
-   - **Section** — Stick & puck, Drop-in, Parent & child, Youth open hockey, or
-     your own.
-   - **Who it counts** — *Skaters*, *Goalies*, or *Everyone* for sessions with no
-     split.
+   - **Section** — what kind of session it is: Stick & puck, Drop-in, Parent &
+     child, Youth open hockey, Public skate, or type your own.
+   - **Who it counts** — whose sign-ups the page counts: *Skaters*, *Goalies*,
+     or *Everyone* for a page with no skater/goalie split. A public skate is
+     always *Everyone*. (This is about the counts, not who may come.)
    - **Rink name** — what your calendar events will be named after
      (`Drop-in: <Rink name>`).
 4. Skater and goalie sign-ups are **separate pages**: add both, with the same
@@ -121,6 +123,7 @@ the end of the last day.
   "sections": [                                  // fixed order, then any others A–Z
     {
       "name": "Drop-in",
+      "kind": "hockey",                          // "skating" for Public skate, Learn to skate…
       "sessions": [
         {
           "section": "Drop-in",
@@ -145,6 +148,8 @@ the end of the last day.
 }
 ```
 
+- `kind` tells a dashboard whether a section is hockey or skating, so a public
+  skate isn't filed as a hockey event.
 - A count is `null` when that page isn't set up (for example, a skater page
   without its goalie page).
 - Sessions keep their last good read if a check fails; the failure shows in

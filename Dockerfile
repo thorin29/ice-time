@@ -2,7 +2,7 @@ FROM python:3.12-slim
 
 # Standard library only — nothing to pip install.
 WORKDIR /app
-COPY ice_time.py .
+COPY ice_time.py ice_time_icon.png ./
 
 # Your links and the cached schedule live on a mounted volume, never in the image.
 # The service starts as root only long enough to take ownership of /data, then

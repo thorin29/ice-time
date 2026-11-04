@@ -56,6 +56,16 @@ class Describe(unittest.TestCase):
         self.assertEqual(self.guess("Sample Arena - Youth Open Hockey 13-18 26/27")["section"], "Youth open hockey")
         self.assertEqual(self.guess("Sample Arena - Freestyle")["section"], "")
 
+    def test_public_skate_is_its_own_section_for_everyone(self):
+        g = self.guess("Sample Arena - Public Skate 26/27")
+        self.assertEqual((g["section"], g["role"]), ("Public skate", "all"))
+        self.assertEqual(self.guess("Sample Arena - Open Skate (SKATER)")["section"], "Public skate")
+        self.assertEqual(self.guess("Sample Arena - Open Skate (SKATER)")["role"], "all")
+        self.assertEqual(ice.section_kind("Public skate"), "skating")
+        self.assertEqual(ice.section_kind("Learn to Skate"), "skating")
+        self.assertEqual(ice.section_kind("Stick & puck"), "hockey")
+        self.assertEqual(ice.section_kind("Youth open hockey"), "hockey")
+
     def test_rink_from_sessions_when_name_has_none(self):
         g = ice.describe_activity("Open Skate", [{"facility": "Rink B"}])
         self.assertEqual(g["rink"], "Rink B")
@@ -97,6 +107,7 @@ class Feed(unittest.TestCase):
     def test_skaters_and_goalies_combine_by_start(self):
         feed = ice.build_feed(7, now_local=dt.datetime(2026, 10, 26, 17, 0))
         self.assertEqual([s["name"] for s in feed["sections"]], ["Drop-in"])
+        self.assertEqual(feed["sections"][0]["kind"], "hockey")
         rows = feed["sections"][0]["sessions"]
         self.assertEqual(len(rows), 2)  # Nov 15 is past the 7-day window
         first = rows[0]
@@ -140,3 +151,11 @@ class Privileges(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Icon(unittest.TestCase):
+    def test_icon_ships_next_to_the_service(self):
+        self.assertTrue(os.path.exists(ice.ICON_FILE))
+        with open(ice.ICON_FILE, "rb") as fh:
+            self.assertEqual(fh.read(8), b"\x89PNG\r\n\x1a\n")
+        self.assertIn(b"href='/icon.png'", ice.page("x", ""))

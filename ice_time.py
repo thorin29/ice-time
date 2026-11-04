@@ -29,7 +29,7 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8080"))
@@ -40,11 +40,29 @@ TIMEZONE = os.environ.get("TIMEZONE", "").strip() or None
 USER_AGENT = f"ice-time/{VERSION} (personal schedule viewer; polls every {POLL_MINUTES} min)"
 
 SOURCES_FILE = os.path.join(DATA_DIR, "sources.json")
+# The rink icon, shipped next to this file: the page's favicon (0.1.3).
+ICON_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ice_time_icon.png")
+try:  # read once at start, before dropping to PUID:PGID
+    with open(ICON_FILE, "rb") as _fh:
+        ICON = _fh.read()
+except OSError:
+    ICON = b""
 CACHE_FILE = os.path.join(DATA_DIR, "cache.json")
 
 # Sections, in the order the feed lists them. Anything else a link is filed
 # under ("Learn to skate", "Freestyle") follows in alphabetical order.
-SECTION_ORDER = ["Stick & puck", "Drop-in", "Parent & child", "Youth open hockey"]
+SECTION_ORDER = ["Stick & puck", "Drop-in", "Parent & child", "Youth open hockey", "Public skate"]
+
+# Sections that are skating, not hockey: the feed marks them `"kind": "skating"`
+# so a dashboard doesn't file a public skate as a hockey event (0.1.3).
+SKATING_SECTIONS = {"public skate", "learn to skate", "freestyle", "figure skating"}
+
+
+def section_kind(name: str) -> str:
+    low = (name or "").strip().lower()
+    if low in SKATING_SECTIONS or (re.search(r"\bskat", low) and "hockey" not in low):
+        return "skating"
+    return "hockey"
 ROLES = {"skater": "Skaters", "goalie": "Goalies", "all": "Players"}
 
 # Only Finnly registration pages are fetched: the settings page takes a URL
@@ -161,9 +179,14 @@ def describe_activity(name: str | None, sessions: list[dict]) -> dict:
         section = "Parent & child"
     elif "open hockey" in low or "youth" in low:
         section = "Youth open hockey"
+    elif ("public" in low or "open skat" in low) and "skat" in low:
+        section = "Public skate"
     else:
         section = ""
     role = "goalie" if "goalie" in low or "goaltender" in low else ("skater" if "skater" in low else "all")
+    # A public skate has no skater/goalie split: everyone signs up on one page.
+    if section == "Public skate":
+        role = "all"
     rink = n.split(" - ", 1)[0].strip() if " - " in n else ""
     if not rink:
         rink = next((s["facility"] for s in sessions if s.get("facility")), "") or ""
@@ -369,7 +392,7 @@ def build_feed(days: int = 7, now_local: dt.datetime | None = None) -> dict:
         "timezone": TIMEZONE,
         "from": lo,
         "to": hi,
-        "sections": [{"name": name, "sessions": rows} for name, rows in sections.items()],
+        "sections": [{"name": name, "kind": section_kind(name), "sessions": rows} for name, rows in sections.items()],
         "sources": health,
         "warnings": [f"{h['label'] or h['url']}: {w}" for h in health if h["enabled"] for w in h["warnings"]],
     }
@@ -413,7 +436,9 @@ def page(title: str, body: str) -> bytes:
     return (
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-        f"<title>{html.escape(title)}</title><style>{CSS}</style></head><body><main>"
+        f"<title>{html.escape(title)}</title>"
+        "<link rel='icon' type='image/png' href='/icon.png'><link rel='apple-touch-icon' href='/icon.png'>"
+        f"<style>{CSS}</style></head><body><main>"
         f"{body}<p class='muted' style='margin-top:32px;font-size:13px'>ice-time v{VERSION}</p></main></body></html>"
     ).encode("utf-8")
 
@@ -429,12 +454,9 @@ def _fmt_session(s: dict) -> str:
     return f"<tr><td>{a.strftime('%a %b')} {a.day}</td><td>{t(a)} – {t(b)}</td><td>{_e(cnt)}</td></tr>"
 
 
-def section_options(selected: str) -> str:
-    opts = SECTION_ORDER + ([selected] if selected and selected not in SECTION_ORDER else [])
-    out = ["<option value=''>Choose…</option>"]
-    for o in opts:
-        out.append(f"<option{' selected' if o == selected else ''}>{_e(o)}</option>")
-    return "".join(out)
+def section_options() -> str:
+    """Suggestions for the Section box; any other name can be typed (0.1.3)."""
+    return "".join(f"<option value='{_e(o)}'></option>" for o in SECTION_ORDER)
 
 
 def role_options(selected: str) -> str:
@@ -502,7 +524,7 @@ def source_form(action: str, values: dict, page_info: dict | None, heading: str,
 <form method="post" action="{_e(action)}">
 <input type="hidden" name="url" value="{_e(values.get('url'))}"><input type="hidden" name="label" value="{_e(values.get('label'))}"><input type="hidden" name="season" value="{_e(values.get('season'))}">
 <div class="row">
-<div><label for="section">Section</label><select id="section" name="section">{section_options(values.get('section') or '')}</select></div>
+<div><label for="section">Section</label><input id="section" name="section" list="sections" value="{_e(values.get('section'))}" maxlength="60" required><datalist id="sections">{section_options()}</datalist></div>
 <div><label for="role">Who it counts</label><select id="role" name="role">{role_options(values.get('role') or 'all')}</select></div>
 <div><label for="rink">Rink name</label><input id="rink" name="rink" value="{_e(values.get('rink'))}" required></div>
 </div>
@@ -562,6 +584,18 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _icon(self):
+        body = ICON
+        if not body:
+            return self._send(404, b"", "text/plain")
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "public, max-age=86400")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
     def _json(self, code: int, value):
         self._send(code, json.dumps(value, indent=2).encode("utf-8"), "application/json")
 
@@ -588,6 +622,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
         if path == "/healthz":
             return self._json(200, {"ok": True, "version": VERSION})
+        if path in ("/icon.png", "/favicon.ico"):
+            # Before the settings password: browsers fetch icons without asking.
+            return self._icon()
         if path == "/api/sessions":
             if not self._feed_ok():
                 return self._json(401, {"error": "token required"})

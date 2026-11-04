@@ -80,3 +80,22 @@ board-shaped corners (about a third of its height, like a real rink, rather
 than a pill), goal lines, creases and nets — so it's recognisable at the small
 size Unraid shows it.
 
+## 0.1.3
+
+**Public skate is a section, and sections say whether they're hockey.** A
+public skate is a kind of session (the Section), not a "who": its page has no
+skater/goalie split, so it counts *Everyone* — the same setting a parent &
+child page uses. The two axes stay separate: Section is what the session is,
+"Who it counts" is whose sign-ups the numbers are. Each section in the feed
+carries `kind` (`"skating"` for Public skate, Learn to skate, Freestyle, Figure
+skating, or any name about skating that isn't hockey; else `"hockey"`), so a
+dashboard can file a public skate as something other than a hockey event.
+
+**The Section box takes any name.** It suggests the standard sections but
+accepts your own (the README always said it could; the form only offered the
+fixed list).
+
+**The rink icon is the page's favicon.** Shipped in the image next to the
+script, read once at start (before dropping to `PUID:PGID`), served at
+`/icon.png` and `/favicon.ico` without the settings password, cached for a day.
+
