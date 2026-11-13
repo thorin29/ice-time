@@ -115,7 +115,7 @@ the end of the last day.
 ```jsonc
 {
   "service": "ice-time",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "generatedAt": "2026-10-26T20:00:00+00:00",   // UTC
   "timezone": "America/New_York",                 // or null = container's zone
   "from": "2026-10-26T15:00:00",                 // local, no offset
