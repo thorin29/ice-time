@@ -115,7 +115,7 @@ the end of the last day.
 ```jsonc
 {
   "service": "ice-time",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "generatedAt": "2026-10-26T20:00:00+00:00",   // UTC
   "timezone": "America/New_York",                 // or null = container's zone
   "from": "2026-10-26T15:00:00",                 // local, no offset
@@ -157,7 +157,17 @@ the end of the last day.
 - Times are local to the rink and carry no offset, because that is how the rink
   publishes them. Read them as wall-clock times in `timezone`.
 
-`GET /healthz` returns `{"ok": true, "version": "…"}` for health checks.
+`GET /healthz` needs no token and returns counts only, for health checks:
+
+```json
+{ "ok": true, "version": "0.1.4", "sources": 4, "failing": 1,
+  "failingSince": "2026-12-21T15:30:00+00:00",
+  "newestReadAt": "2026-12-21T17:00:02+00:00", "pollMinutes": 30 }
+```
+
+`failing` counts schedules whose latest read failed (they keep their last good
+read); `failingSince` is the oldest last good read among them. If
+`newestReadAt` stops moving, the background reader has stopped.
 
 ---
 

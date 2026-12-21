@@ -29,7 +29,7 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 PORT = int(os.environ.get("PORT", "8080"))
@@ -298,6 +298,40 @@ def _short_error(e: Exception) -> str:
     if isinstance(e, urllib.error.URLError):
         return f"Couldn't reach the site ({e.reason})."
     return f"{type(e).__name__}: {e}"[:200]
+
+
+def health_summary() -> dict:
+    """For a dashboard's health check (0.1.4): counts only, never links or names.
+
+    A schedule is failing when its latest read failed (it keeps serving its
+    last good read). `failingSince` is the oldest last-good read among the
+    failing ones (null if one never read at all). `newestReadAt` is the latest
+    good read of any schedule: if it stops moving, the poller itself is stuck.
+    """
+    with _lock:
+        sources = [s for s in load_sources() if s.get("enabled", True)]
+        failing, since, newest = 0, [], None
+        never = False
+        for s in sources:
+            c = CACHE.get(s["id"], {})
+            ok, err = c.get("okAt"), c.get("errorAt")
+            if ok and (newest is None or ok > newest):
+                newest = ok
+            if err and (not ok or err >= ok):
+                failing += 1
+                if ok:
+                    since.append(ok)
+                else:
+                    never = True
+    return {
+        "ok": True,
+        "version": VERSION,
+        "sources": len(sources),
+        "failing": failing,
+        "failingSince": None if never or not since else min(since),
+        "newestReadAt": newest,
+        "pollMinutes": POLL_MINUTES,
+    }
 
 
 def _now_iso() -> str:
@@ -621,7 +655,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
         if path == "/healthz":
-            return self._json(200, {"ok": True, "version": VERSION})
+            return self._json(200, health_summary())
         if path in ("/icon.png", "/favicon.ico"):
             # Before the settings password: browsers fetch icons without asking.
             return self._icon()

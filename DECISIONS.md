@@ -99,3 +99,12 @@ fixed list).
 script, read once at start (before dropping to `PUID:PGID`), served at
 `/icon.png` and `/favicon.ico` without the settings password, cached for a day.
 
+## 0.1.4
+
+**`/healthz` says whether the schedules are being read, in counts only.** A
+dashboard can now tell "the container answers" apart from "it answers but can't
+read the rink's pages" or "its reader has stopped". It stays tokenless, so it
+carries no links, names or times of sessions: just how many schedules there
+are, how many are failing and since when, the latest good read, and the poll
+interval.
+

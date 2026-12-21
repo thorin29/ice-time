@@ -159,3 +159,24 @@ class Icon(unittest.TestCase):
         with open(ice.ICON_FILE, "rb") as fh:
             self.assertEqual(fh.read(8), b"\x89PNG\r\n\x1a\n")
         self.assertIn(b"href='/icon.png'", ice.page("x", ""))
+
+
+class Health(unittest.TestCase):
+    def test_counts_failing_schedules(self):
+        a = {"id": "a", "url": "x", "enabled": True}
+        b = {"id": "b", "url": "y", "enabled": True}
+        c = {"id": "c", "url": "z", "enabled": False}
+        ice.save_sources([a, b, c])
+        ice.CACHE.clear()
+        ice.CACHE.update({
+            "a": {"okAt": "2026-12-21T17:00:00+00:00", "error": None, "errorAt": None},
+            "b": {"okAt": "2026-12-21T15:30:00+00:00", "error": "x", "errorAt": "2026-12-21T17:00:05+00:00"},
+            "c": {"error": "x", "errorAt": "2026-12-21T17:00:00+00:00"},
+        })
+        h = ice.health_summary()
+        self.assertEqual((h["sources"], h["failing"], h["failingSince"], h["newestReadAt"]),
+                         (2, 1, "2026-12-21T15:30:00+00:00", "2026-12-21T17:00:00+00:00"))
+        ice.CACHE["b"] = {"okAt": "2026-12-21T17:30:00+00:00", "error": None, "errorAt": "2026-12-21T17:00:05+00:00"}
+        self.assertEqual(ice.health_summary()["failing"], 0)
+        ice.save_sources([])
+        ice.CACHE.clear()

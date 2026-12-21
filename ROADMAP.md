@@ -1,6 +1,6 @@
 # Roadmap
 
-## Now (0.1.3)
+## Now (0.1.4)
 
 - Paste Finnly registration links on the settings page; preview, label, pause, remove.
 - Reads every link every 30 minutes; keeps the last good read.
@@ -9,6 +9,7 @@
 - Season-turnover warning when an old season's link runs dry.
 - Works on Unraid with no Extra Parameters: takes ownership of `/data`, runs as `PUID:PGID` (99:100).
 - Public skate section; each section's `kind` (hockey or skating); any section name; rink icon as favicon.
+- `/healthz` reports how many schedules are failing and the latest good read, for a dashboard's health check.
 
 ## Next
 
