@@ -108,3 +108,9 @@ carries no links, names or times of sessions: just how many schedules there
 are, how many are failing and since when, the latest good read, and the poll
 interval.
 
+
+## 0.1.5
+
+**Icon is a puck clock.** The detailed rink blurred into lines at the size
+Unraid shows it. A puck as a clock face on navy says "ice times", fills the
+tile, and stays readable at 24 px. Same file, so the favicon follows.
