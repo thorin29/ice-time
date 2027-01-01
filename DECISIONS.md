@@ -114,3 +114,10 @@ interval.
 **Icon is a puck clock.** The detailed rink blurred into lines at the size
 Unraid shows it. A puck as a clock face on navy says "ice times", fills the
 tile, and stays readable at 24 px. Same file, so the favicon follows.
+
+
+## 0.1.6
+
+**Icon on white.** On navy the dark puck-clock blended into the tile and was
+hard to make out. The tile is white now, with the same clock, ring and rounded
+corners. Same file, so the favicon follows.
